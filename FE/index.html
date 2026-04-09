@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
+  <title>Prima KTA Scanner – PT Primatexco</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0d6efd">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- =============================================
+       HALAMAN 1: LOGIN
+  ============================================== -->
+  <div id="page-login" class="page active">
+    <div class="login-bg">
+      <div class="login-split">
+
+        <!-- Panel kiri decoratif -->
+        <div class="login-panel">
+          <div class="panel-icon">
+            <i class="bi bi-qr-code-scan"></i>
+          </div>
+          <h2 class="panel-title">Prima KTA Scanner</h2>
+          <div class="panel-divider"></div>
+          <p class="panel-sub">Sistem Verifikasi Kartu Tanda Anggota<br>PT Primatexco Indonesia</p>
+        </div>
+
+        <!-- Panel kanan form -->
+        <div class="login-card">
+          <div class="login-logo">
+            <h1 class="login-title">Selamat Datang 👋</h1>
+            <p class="login-subtitle">Masuk untuk melanjutkan ke sistem</p>
+          </div>
+
+          <form id="loginForm" onsubmit="handleLogin(event)" autocomplete="off">
+            <div class="mb-3">
+              <label class="form-label fw-semibold small" style="color:var(--text-body)">Username</label>
+              <div class="input-group input-group-modern">
+                <span class="input-group-text"><i class="bi bi-person"></i></span>
+                <input type="text" id="loginUsername" class="form-control" placeholder="Masukkan username..." required>
+              </div>
+            </div>
+            <div class="mb-4">
+              <label class="form-label fw-semibold small" style="color:var(--text-body)">Password</label>
+              <div class="input-group input-group-modern">
+                <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                <input type="password" id="loginPassword" class="form-control" placeholder="Masukkan password..." required>
+                <button type="button" class="input-group-text btn-eye" onclick="togglePassword()">
+                  <i class="bi bi-eye" id="eyeIcon"></i>
+                </button>
+              </div>
+            </div>
+            <div id="loginError" class="alert alert-danger d-none py-2 small mb-3">
+              <i class="bi bi-exclamation-triangle me-1"></i> Username atau password salah!
+            </div>
+            <button type="submit" id="btnLogin" class="btn btn-primary-custom w-100 py-3">
+              <i class="bi bi-box-arrow-in-right me-2"></i>Masuk ke Sistem
+            </button>
+          </form>
+
+          <div class="login-footer">
+            © 2025 PT Primatexco Indonesia
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- =============================================
+       HALAMAN 2: SUPERADMIN DASHBOARD
+  ============================================== -->
+  <div id="page-superadmin" class="page">
+    <!-- Topbar -->
+    <nav class="topbar">
+      <div class="topbar-brand">
+        <span class="brand-icon"><i class="bi bi-qr-code-scan"></i></span>
+        <span class="brand-name">Prima KTA</span>
+      </div>
+      <div class="topbar-user">
+        <span class="badge-role badge-superadmin"><i class="bi bi-shield-check me-1"></i>Superadmin</span>
+        <button class="btn btn-logout" onclick="handleLogout()" title="Keluar">
+          <i class="bi bi-box-arrow-right"></i>
+        </button>
+      </div>
+    </nav>
+
+    <div class="main-content">
+      <!-- Stat Cards -->
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+          <div class="stat-card stat-blue">
+            <div class="stat-icon"><i class="bi bi-people-fill"></i></div>
+            <div class="stat-number" id="statTotal">-</div>
+            <div class="stat-label">Total Karyawan</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="stat-card stat-green">
+            <div class="stat-icon"><i class="bi bi-building"></i></div>
+            <div class="stat-number" id="statDept">-</div>
+            <div class="stat-label">Departemen</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="stat-card stat-purple">
+            <div class="stat-icon"><i class="bi bi-qr-code"></i></div>
+            <div class="stat-number" id="statQR">-</div>
+            <div class="stat-label">QR Generated</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="stat-card stat-orange">
+            <div class="stat-icon"><i class="bi bi-clock-history"></i></div>
+            <div class="stat-number" id="statToday">0</div>
+            <div class="stat-label">Scan Hari Ini</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Table Section -->
+      <div class="content-card">
+        <div class="content-card-header">
+          <div>
+            <h5 class="fw-bold mb-0">Manajemen Karyawan</h5>
+            <small class="text-muted">Data karyawan terdaftar</small>
+          </div>
+          <div class="d-flex gap-2 flex-wrap justify-content-end">
+            <button class="btn btn-icon-only" onclick="loadTableData()" title="Refresh Data">
+              <i class="bi bi-arrow-clockwise"></i>
+            </button>
+            <button class="btn btn-generate-qr d-flex align-items-center gap-2 px-3" onclick="generateAllQR()" id="btnGenerateAllQR" title="Generate QR untuk semua karyawan yang belum punya">
+              <i class="bi bi-qr-code"></i>
+              <span class="d-none d-sm-inline">Generate Semua QR</span>
+            </button>
+            <button class="btn btn-primary-custom d-flex align-items-center gap-2 px-3" data-bs-toggle="modal" data-bs-target="#addModal">
+              <i class="bi bi-person-plus-fill"></i>
+              <span class="d-none d-sm-inline">Tambah Karyawan</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Search -->
+        <div class="px-4 pt-3 pb-3">
+          <div class="search-box" onclick="document.getElementById('searchInput').focus()">
+            <i class="bi bi-search text-muted"></i>
+            <input
+              type="text"
+              id="searchInput"
+              placeholder="Cari nama atau NIK karyawan..."
+              onkeyup="filterTable()"
+              oninput="filterTable()"
+              autocomplete="off"
+            >
+            <button class="search-clear-btn" id="btnClearSearch" onclick="clearSearch()" title="Hapus pencarian" style="display:none">
+              <i class="bi bi-x-circle-fill"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Table -->
+        <div class="table-responsive">
+          <table class="table table-modern mb-0">
+            <thead>
+              <tr>
+                <th class="ps-4">No</th>
+                <th>NIK</th>
+                <th>Nama Karyawan</th>
+                <th>Kode Dept</th>
+                <th>Bagian</th>
+                <th class="text-center">QR Code</th>
+                <th class="text-center pe-4">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody">
+              <tr>
+                <td colspan="7" class="text-center py-5">
+                  <div class="spinner-border text-primary"></div>
+                  <p class="mt-2 mb-0 text-muted small">Memuat data karyawan...</p>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =============================================
+       HALAMAN 3: ADMIN SCANNER
+  ============================================== -->
+  <div id="page-admin" class="page">
+    <!-- Topbar -->
+    <nav class="topbar">
+      <div class="topbar-brand">
+        <span class="brand-icon"><i class="bi bi-qr-code-scan"></i></span>
+        <span class="brand-name">Prima KTA</span>
+      </div>
+      <div class="topbar-user">
+        <span class="badge-role badge-admin"><i class="bi bi-person-badge me-1"></i>Admin</span>
+        <button class="btn btn-logout" onclick="handleLogout()" title="Keluar">
+          <i class="bi bi-box-arrow-right"></i>
+        </button>
+      </div>
+    </nav>
+
+    <div class="main-content">
+      <div class="scanner-wrapper">
+        <div class="scanner-header">
+          <h4 class="fw-bold text-dark-blue mb-1">Verifikasi KTA</h4>
+          <p class="text-muted small mb-0">Arahkan kamera ke QR Code pada kartu identitas karyawan</p>
+        </div>
+
+        <!-- Status Indicator -->
+        <div class="scanner-status" id="scannerStatus">
+          <span class="status-dot scanning"></span>
+          <span>Menginisialisasi kamera...</span>
+        </div>
+
+        <!-- Kamera Box -->
+        <div id="scannerBox">
+          <div class="camera-frame">
+            <!-- Elemen reader html5qrcode akan diisi oleh library -->
+            <div id="reader"></div>
+
+            <!-- Overlay Frame Animasi -->
+            <div class="scan-overlay" id="scanOverlay">
+              <div class="scan-frame">
+                <div class="corner tl"></div>
+                <div class="corner tr"></div>
+                <div class="corner bl"></div>
+                <div class="corner br"></div>
+                <div class="scan-line"></div>
+              </div>
+              <p class="scan-hint">Posisikan QR Code di dalam bingkai</p>
+            </div>
+          </div>
+
+          <!-- Opsional: Cari Manual Jika Gagal Scan -->
+          <div class="manual-search mt-3">
+            <p class="text-center text-muted small mb-2">Atau masukkan NIK secara manual:</p>
+            <div class="input-group">
+              <span class="input-group-text"><i class="bi bi-keyboard"></i></span>
+              <input type="text" id="manualNikInput" class="form-control" placeholder="Ketik NIK karyawan..." onkeypress="if(event.key === 'Enter') searchManualNIK()">
+              <button class="btn btn-primary" type="button" onclick="searchManualNIK()">
+                Cari Karyawan
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hasil Scan: Profile Card -->
+        <div id="profileResult" class="profile-result d-none">
+          <div class="profile-card-scanner">
+            <div class="profile-card-header">
+              <div class="verified-badge">
+                <i class="bi bi-check-circle-fill"></i> TERVERIFIKASI
+              </div>
+            </div>
+            <div class="profile-card-body">
+              <div class="profile-qr-img">
+                <img id="resFotoQR" src="" alt="QR Code" class="qr-img">
+              </div>
+              <div class="profile-info">
+                <h3 class="profile-name" id="resNama">-</h3>
+                <div class="profile-nik" id="resNIK">NIK: -</div>
+                <div class="profile-tags">
+                  <span class="profile-tag tag-dept"><i class="bi bi-building me-1"></i><span id="resDept">-</span></span>
+                  <span class="profile-tag tag-bagian"><i class="bi bi-layers me-1"></i><span id="resBagian">-</span></span>
+                </div>
+              </div>
+            </div>
+            <div class="profile-card-footer">
+              <button class="btn btn-primary-custom w-100" onclick="resetScanner()">
+                <i class="bi bi-qr-code-scan me-2"></i>Scan Karyawan Lain
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =============================================
+       MODAL: TAMBAH KARYAWAN
+  ============================================== -->
+  <div class="modal fade" id="addModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content modal-modern">
+        <div class="modal-header border-0 pb-0">
+          <div>
+            <h5 class="modal-title fw-bold text-dark-blue">Tambah Karyawan Baru</h5>
+            <small class="text-muted">QR Code akan digenerate otomatis</small>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <form id="addForm" onsubmit="submitForm(event)" autocomplete="off">
+            <div class="row g-3">
+              <div class="col-12">
+                <label class="form-label small fw-semibold text-muted">NIK <span class="text-danger">*</span></label>
+                <input type="number" id="inpNIK" class="form-control form-control-modern" placeholder="Contoh: 1234567890" required>
+              </div>
+              <div class="col-12">
+                <label class="form-label small fw-semibold text-muted">Nama Lengkap <span class="text-danger">*</span></label>
+                <input type="text" id="inpNama" class="form-control form-control-modern" placeholder="Nama sesuai KTP" required>
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-semibold text-muted">Kode Departemen <span class="text-danger">*</span></label>
+                <input type="text" id="inpDept" class="form-control form-control-modern" placeholder="Misal: PROD" required>
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-semibold text-muted">Bagian <span class="text-danger">*</span></label>
+                <input type="text" id="inpBagian" class="form-control form-control-modern" placeholder="Misal: Weaving" required>
+              </div>
+              <div class="col-12">
+                <div class="qr-preview-box" id="qrPreviewBox">
+                  <i class="bi bi-qr-code fs-2 text-muted opacity-50"></i>
+                  <small class="text-muted d-block mt-1">Preview QR Code muncul di sini setelah disimpan</small>
+                </div>
+              </div>
+            </div>
+            <div class="d-flex gap-2 mt-4">
+              <button type="button" class="btn btn-light flex-fill fw-medium" data-bs-dismiss="modal">Batal</button>
+              <button type="submit" id="btnSubmit" class="btn btn-primary-custom flex-fill fw-semibold">
+                <i class="bi bi-qr-code me-2"></i>Simpan & Generate QR
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =============================================
+       MODAL: LIHAT QR CODE
+  ============================================== -->
+  <div class="modal fade" id="qrModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+      <div class="modal-content modal-modern text-center p-2">
+        <div class="modal-header border-0 pb-0 justify-content-end">
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body pt-0 pb-4">
+          <h6 class="fw-bold mb-1" id="qrModalNama">Nama Karyawan</h6>
+          <p class="text-muted small mb-3" id="qrModalNIK">NIK: -</p>
+          <div class="qr-display-box">
+            <img id="qrModalImg" src="" alt="QR Code" class="w-100 rounded-3">
+          </div>
+          <p class="text-muted mt-3 small">Arahkan scanner ke QR Code di atas</p>
+          <a id="qrDownloadLink" href="#" download class="btn btn-outline-primary btn-sm rounded-pill px-4 mt-1">
+            <i class="bi bi-download me-1"></i>Download QR
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 9999;">
+    <div id="appToast" class="toast align-items-center text-white border-0 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
+      <div class="d-flex align-items-center">
+        <div class="toast-body d-flex align-items-center gap-2" id="toastMessage">
+          <i class="bi bi-check-circle-fill"></i> Pesan notifikasi
+        </div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="api.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

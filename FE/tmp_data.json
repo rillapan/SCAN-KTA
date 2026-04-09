@@ -1,0 +1,42 @@
+[
+  {
+    "no": 1365,
+    "kode_dept": "PROD",
+    "nik": 16731,
+    "nama": "Mohammad khairil affan",
+    "bagian": "Weafing",
+    "qr_url": "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=16731"
+  },
+  {
+    "no": 1364,
+    "kode_dept": "CDR",
+    "nik": "4634.15",
+    "nama": "FAJAR BOWO LEKSONO",
+    "bagian": "BLN.UTILITY",
+    "qr_url": "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=4634.15"
+  },
+  {
+    "no": 1363,
+    "kode_dept": "CDR",
+    "nik": "3943.10",
+    "nama": "ACHMAD CHAERODIN",
+    "bagian": "BLN.UTILITY",
+    "qr_url": "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=3943.10"
+  },
+  {
+    "no": 1362,
+    "kode_dept": "CDR",
+    "nik": "3770.06",
+    "nama": "ANDI R PRIAMBODO",
+    "bagian": "BLN.UTILITY",
+    "qr_url": "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=3770.06"
+  },
+  {
+    "no": 1361,
+    "kode_dept": "CDR",
+    "nik": "3632.00",
+    "nama": "MUHTAR GHOZALI",
+    "bagian": "BLN.UTILITY",
+    "qr_url": "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=3632.00"
+  }
+]

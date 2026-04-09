@@ -1,0 +1,18 @@
+{
+  "name": "Prima KTA Scanner",
+  "short_name": "Prima KTA",
+  "description": "Sistem Verifikasi Kartu Tanda Anggota PT Primatexco Indonesia",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f8faff",
+  "theme_color": "#0d6efd",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
