@@ -29,6 +29,13 @@ document.addEventListener('DOMContentLoaded', () => {
   } else {
     showPage('login');
   }
+
+  // Register Event Listeners for KTA Downloads (fixes ReferenceErrors)
+  const headerBtn = document.getElementById('btnDownloadAllKTAHeader');
+  if (headerBtn) headerBtn.addEventListener('click', () => downloadAllKTAOneClick());
+
+  const modalBulkBtn = document.getElementById('btnDownloadAllKTA');
+  if (modalBulkBtn) modalBulkBtn.addEventListener('click', () => downloadAllKTAasPDF());
 });
 
 
@@ -183,9 +190,16 @@ function renderTable(data) {
             : `<span class="text-muted small">-</span>`}
         </td>
         <td class="text-center pe-4">
-          <button class="btn btn-sm btn-icon-only" title="Hapus" onclick="showToast('Fitur hapus sedang dikembangkan','warning')">
-            <i class="bi bi-trash text-danger"></i>
-          </button>
+          <div class="d-flex gap-1 justify-content-center">
+            ${emp.qr_url
+              ? `<button class="btn btn-sm btn-kta-icon" title="Lihat KTA" onclick="showKTAModal('${emp.qr_url}','${emp.nama}','${emp.nik}','${emp.kode_dept}','${emp.bagian}')">
+                  <i class="bi bi-credit-card-2-front-fill text-primary"></i>
+                </button>`
+              : ''}
+            <button class="btn btn-sm btn-icon-only" title="Hapus" onclick="showToast('Fitur hapus sedang dikembangkan','warning')">
+              <i class="bi bi-trash text-danger"></i>
+            </button>
+          </div>
         </td>
       </tr>`;
   });
@@ -529,3 +543,372 @@ function showToast(message, type = 'success') {
 
   new bootstrap.Toast(toastEl, { delay: 3500 }).show();
 }
+
+
+// ================================================
+// KTA – KARTU TANDA ANGGOTA GENERATOR
+// ================================================
+
+/** Data karyawan yang sedang aktif di preview KTA */
+let currentKTAEmployee = null;
+
+/**
+ * Tampilkan preview KTA untuk satu karyawan
+ * @param {string} qrUrl   - URL gambar QR Code
+ * @param {string} nama    - Nama karyawan (pastikan cocok dengan QR)
+ * @param {string} nik     - NIK karyawan
+ * @param {string} dept    - Kode departemen
+ * @param {string} bagian  - Bagian
+ */
+function showKTAModal(qrUrl, nama, nik, dept, bagian) {
+  // Simpan data employee aktif – nama & QR HARUS dari sumber yang sama (row yang sama)
+  currentKTAEmployee = { qr_url: qrUrl, nama, nik, kode_dept: dept, bagian };
+
+  // Isi elemen KTA card
+  document.getElementById('ktaModalNamaPeserta').textContent = nama;
+  document.getElementById('ktaNamaDisplay').textContent      = nama;
+
+  // Set QR Image – pastikan src sesuai pemilik KTA ini (bukan karyawan lain)
+  document.getElementById('ktaQrImg').src = qrUrl;
+
+  new bootstrap.Modal(document.getElementById('ktaModal')).show();
+}
+
+/** Helper: tunggu image sampai loaded sebelum di-capture html2canvas */
+function waitForImage(imgEl) {
+  return new Promise((resolve) => {
+    if (imgEl.complete && imgEl.naturalWidth > 0) { resolve(); return; }
+    imgEl.onload  = () => resolve();
+    imgEl.onerror = () => resolve();
+  });
+}
+
+/** 
+ * Helper: render KTA card untuk 1 employee, return canvas 
+ * @param {Object} emp - Data karyawan
+ * @param {boolean} isBulk - Jika true, gunakan area render tersembunyi
+ */
+async function renderKTAForEmployee(emp, isBulk = false) {
+  // Tentukan target elemen berdasarkan mode
+  const nameEl  = document.getElementById(isBulk ? 'bulk-ktaNamaDisplay' : 'ktaNamaDisplay');
+  const qrImg   = document.getElementById(isBulk ? 'bulk-ktaQrImg' : 'ktaQrImg');
+  const bgImg   = document.getElementById(isBulk ? 'bulk-ktaBgImg' : 'ktaBgImg');
+  const cardEl  = document.getElementById(isBulk ? 'bulk-ktaCard' : 'ktaCard');
+
+  if (!nameEl || !qrImg || !bgImg || !cardEl) {
+    console.error('[KTA] Missing render elements:', { nameEl, qrImg, bgImg, cardEl });
+    throw new Error('Elemen preview KTA tidak ditemukan. Pastikan DOM sudah siap.');
+  }
+
+  // Isi data
+  nameEl.textContent = emp.nama || '-';
+  qrImg.src          = emp.qr_url || ''; 
+
+  // Tunggu gambar selesai load
+  await Promise.all([waitForImage(qrImg), waitForImage(bgImg)]);
+
+  // Jeda kecil agar browser sempat render ulang DOM (penting untuk html2canvas)
+  await new Promise(r => setTimeout(r, isBulk ? 200 : 150));
+
+  const canvas = await html2canvas(cardEl, {
+    scale:           2,
+    useCORS:         true,
+    allowTaint:      true,
+    backgroundColor: null,
+    logging:         false,
+  });
+
+  return canvas;
+}
+
+/** Download KTA yang sedang di-preview sebagai PDF */
+async function downloadKTAasPDF() {
+  if (!currentKTAEmployee) {
+    showToast('Tidak ada KTA yang aktif untuk di-download.', 'warning');
+    return;
+  }
+
+  const btn = document.getElementById('btnDownloadKTA');
+  btn.disabled  = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Membuat PDF...';
+
+  try {
+    const canvas = await renderKTAForEmployee(currentKTAEmployee);
+    const imgData = canvas.toDataURL('image/jpeg', 0.95);
+
+    // Ukuran A5 landscape (proporsi bg-kta.png: 210mm x ~148.5mm ≈ 1.41)
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a5' });
+    pdf.addImage(imgData, 'JPEG', 0, 0, 210, 148);
+    pdf.save(`KTA_${currentKTAEmployee.nik}_${currentKTAEmployee.nama}.pdf`);
+
+    showToast(`KTA ${currentKTAEmployee.nama} berhasil di-download!`, 'success');
+  } catch (err) {
+    console.error('[KTA] Download error:', err);
+    showToast('Gagal membuat PDF. Coba lagi.', 'danger');
+  } finally {
+    btn.disabled  = false;
+    btn.innerHTML = '<i class="bi bi-file-earmark-pdf me-1"></i>Download PDF';
+  }
+}
+
+
+// ---- KTA BULK MODAL ----
+
+/** Buka modal daftar karyawan untuk bulk KTA */
+function openKTABulkModal() {
+  renderKTAEmployeeList(allEmployees);
+  new bootstrap.Modal(document.getElementById('ktaBulkModal')).show();
+}
+
+/** Render daftar karyawan di modal bulk */
+function renderKTAEmployeeList(data) {
+  const listEl = document.getElementById('ktaEmployeeList');
+  const withQR = data.filter(e => e.qr_url);
+
+  if (withQR.length === 0) {
+    listEl.innerHTML = `<div class="text-center py-5 text-muted">
+      <i class="bi bi-exclamation-circle fs-3 d-block mb-2"></i>
+      Belum ada karyawan dengan QR Code. Silakan generate QR terlebih dahulu.
+    </div>`;
+    return;
+  }
+
+  listEl.innerHTML = withQR.map((emp, i) => `
+    <div class="kta-list-item d-flex align-items-center gap-3 px-3 py-2"
+         style="border-bottom:1px solid var(--border); ${i === withQR.length - 1 ? 'border-bottom:none;' : ''}">
+      <div class="flex-shrink-0">
+        <img src="${emp.qr_url}" alt="QR" style="width:40px; height:40px; border-radius:6px; object-fit:cover; border:1px solid var(--border);">
+      </div>
+      <div class="flex-grow-1 min-width-0">
+        <div class="fw-bold small text-truncate" style="color:var(--text-heading);">${emp.nama}</div>
+        <div class="text-muted" style="font-size:.72rem; font-family:monospace;">NIK: ${emp.nik} &nbsp;|&nbsp; ${emp.kode_dept}</div>
+      </div>
+      <div class="flex-shrink-0 d-flex gap-1">
+        <button class="btn btn-sm btn-kta-icon" title="Preview KTA"
+          onclick="previewKTAfromBulk('${emp.qr_url}','${emp.nama}','${emp.nik}','${emp.kode_dept}','${emp.bagian}')">
+          <i class="bi bi-eye text-primary"></i>
+        </button>
+        <button class="btn btn-sm btn-kta-icon" title="Download PDF"
+          onclick="downloadSingleKTAfromBulk('${emp.qr_url}','${emp.nama}','${emp.nik}','${emp.kode_dept}','${emp.bagian}')">
+          <i class="bi bi-download text-success"></i>
+        </button>
+      </div>
+    </div>
+  `).join('');
+}
+
+/** Filter daftar di modal bulk */
+function filterKTAList() {
+  const q = (document.getElementById('ktaBulkSearch')?.value || '').toLowerCase().trim();
+  const filtered = q
+    ? allEmployees.filter(e => e.qr_url && (
+        String(e.nama).toLowerCase().includes(q) ||
+        String(e.nik).toLowerCase().includes(q)
+      ))
+    : allEmployees.filter(e => e.qr_url);
+  renderKTAEmployeeList(filtered);
+}
+
+/** Preview KTA dari modal bulk (buka modal preview) */
+function previewKTAfromBulk(qrUrl, nama, nik, dept, bagian) {
+  bootstrap.Modal.getInstance(document.getElementById('ktaBulkModal'))?.hide();
+  setTimeout(() => showKTAModal(qrUrl, nama, nik, dept, bagian), 350);
+}
+
+/** Download PDF untuk 1 karyawan dari bulk list */
+async function downloadSingleKTAfromBulk(qrUrl, nama, nik, dept, bagian) {
+  const emp = { qr_url: qrUrl, nama, nik, kode_dept: dept, bagian };
+
+  // Pastikan KTA card tidak tampil di layar saat background render
+  const ktaCard = document.getElementById('ktaCard');
+  const ktaModal = document.getElementById('ktaModal');
+
+  // Isi data terlebih dahulu ke card hidden
+  const modalTitleEl = document.getElementById('ktaModalNamaPeserta');
+  if (modalTitleEl) modalTitleEl.textContent = nama;
+  currentKTAEmployee = emp;
+
+  showToast(`Membuat PDF untuk ${nama}...`, 'primary');
+
+  try {
+    const canvas   = await renderKTAForEmployee(emp);
+    const imgData  = canvas.toDataURL('image/jpeg', 0.95);
+    const { jsPDF } = window.jspdf;
+    const pdf      = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a5' });
+    pdf.addImage(imgData, 'JPEG', 0, 0, 210, 148);
+    pdf.save(`KTA_${nik}_${nama}.pdf`);
+    showToast(`KTA ${nama} berhasil di-download!`, 'success');
+  } catch (err) {
+    console.error('[KTA] Single download error:', err);
+    showToast('Gagal membuat PDF. Coba lagi.', 'danger');
+  }
+}
+
+/** Download SEMUA KTA karyawan yang ada QR-nya menjadi satu PDF multi-halaman */
+/** Download SEMUA KTA karyawan yang ada QR-nya menjadi satu PDF multi-halaman */
+async function downloadAllKTAasPDF() {
+  const employees = allEmployees.filter(e => e.qr_url);
+  if (employees.length === 0) {
+    showToast('Tidak ada karyawan dengan QR Code!', 'warning');
+    return;
+  }
+
+  // Tutup modal list bulk agar tidak menumpuk dengan progress/rendering
+  const bulkModalEl = document.getElementById('ktaBulkModal');
+  const bulkModalInst = bootstrap.Modal.getInstance(bulkModalEl);
+  if (bulkModalInst) bulkModalInst.hide();
+
+  // Jalankan proses download bulk yang terpadu
+  processBulkKTADownload(employees, 'btnDownloadAllKTA');
+}
+
+async function processBulkKTADownload(employees, btnId = null) {
+  if (!employees || employees.length === 0) return;
+
+  const btn = btnId ? document.getElementById(btnId) : null;
+  const headerBtn = document.getElementById('btnDownloadAllKTAHeader');
+  
+  // 1. Loading State (Tombol)
+  if (btn) {
+    btn.disabled = true;
+    btn.dataset.oriHtml = btn.innerHTML;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Memproses...';
+  }
+  if (headerBtn) {
+    headerBtn.disabled = true;
+    headerBtn.dataset.oriHtml = headerBtn.innerHTML;
+    headerBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>...';
+  }
+
+  // 2. Progress Overlay (SweetAlert2)
+  Swal.fire({
+    title: 'Membuat PDF...',
+    html: `
+      <div id="bulkStatusText" class="mb-2">Mempersiapkan render...</div>
+      <div class="progress" style="height:12px; border-radius:99px;">
+        <div id="bulkProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-primary" 
+             style="width: 0%; transition: width 0.3s ease;"></div>
+      </div>
+      <div class="mt-2 small text-muted">Proses ini berjalan di latar belakang.<br>Mohon jangan tutup halaman ini.</div>
+    `,
+    allowOutsideClick: false,
+    allowEscapeKey: false,
+    showConfirmButton: false,
+    didOpen: () => Swal.showLoading()
+  });
+
+  // 3. Persiapkan Hidden Render Stage (Background Rendering)
+  const stage = document.getElementById('ktaBulkRenderStage');
+  const template = document.getElementById('ktaCard');
+  if (!stage || !template) {
+    console.error('[KTA Bulk] Render stage/template missing');
+    Swal.fire('Error', 'Sistem render tidak siap. Silakan refresh halaman.', 'error');
+    return;
+  }
+
+  // Bersihkan stage dan kloning card template ke dalamnya dengan ID unik untuk bulk
+  stage.innerHTML = '';
+  const clonedCard = template.cloneNode(true);
+  clonedCard.id = 'bulk-ktaCard';
+  
+  // Beri ID unik untuk elemen di dalam card kloning
+  clonedCard.querySelector('#ktaNamaDisplay').id = 'bulk-ktaNamaDisplay';
+  clonedCard.querySelector('#ktaQrImg').id        = 'bulk-ktaQrImg';
+  clonedCard.querySelector('#ktaBgImg').id        = 'bulk-ktaBgImg';
+  
+  stage.appendChild(clonedCard);
+
+  try {
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a5' });
+
+    for (let i = 0; i < employees.length; i++) {
+      const emp = employees[i];
+      const pct = Math.round(((i + 1) / employees.length) * 100);
+
+      // Update UI Progress
+      const statusText = document.getElementById('bulkStatusText');
+      const progressBar = document.getElementById('bulkProgressBar');
+      if (statusText) statusText.innerHTML = `Memproses <b>${i + 1}/${employees.length}</b>:<br>${emp.nama}`;
+      if (progressBar) progressBar.style.width = pct + '%';
+
+      // Capture KTA menggunakan mode bulk (render di background stage)
+      const canvas  = await renderKTAForEmployee(emp, true);
+      const imgData = canvas.toDataURL('image/jpeg', 0.90); // Kompresi tipis untuk performa file pdf
+
+      if (i > 0) pdf.addPage([210, 148], 'landscape');
+      pdf.addImage(imgData, 'JPEG', 0, 0, 210, 148);
+      
+      // Jeda memori: memberikan waktu bagi browser untuk garbage collection & UI update
+      // Menghindari browser "freeze" terutama pada ratusan data
+      if ((i + 1) % 5 === 0) await new Promise(r => setTimeout(r, 100));
+    }
+
+    const filename = `KTA_Bulk_Primatexco_${employees.length}_Anggota.pdf`;
+    pdf.save(filename);
+
+    Swal.fire({
+      icon: 'success',
+      title: 'Berhasil!',
+      text: `${employees.length} KTA telah berhasil diunduh.`,
+      timer: 3500,
+      showConfirmButton: false
+    });
+
+  } catch (err) {
+    console.error('[KTA Bulk] Error:', err);
+    Swal.fire({
+      icon: 'error',
+      title: 'Gagal Membuat PDF',
+      text: 'Terjadi kesalahan sistem saat render. Silakan coba lagi.',
+      confirmButtonColor: '#2563EB'
+    });
+  } finally {
+    // Bersihkan render stage
+    stage.innerHTML = '';
+    
+    // Kembalikan state tombol
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = btn.dataset.oriHtml || btn.innerHTML;
+    }
+    if (headerBtn) {
+      headerBtn.disabled = false;
+      headerBtn.innerHTML = headerBtn.dataset.oriHtml || headerBtn.innerHTML;
+    }
+  }
+}
+
+
+// ================================================
+// KTA – DOWNLOAD SEMUA DALAM SEKALI KLIK (1-Click)
+// ================================================
+
+/**
+ * Download semua KTA karyawan ber-QR menjadi 1 PDF
+ * Dipanggil langsung dari tombol di header – tanpa perlu buka modal.
+ */
+async function downloadAllKTAOneClick() {
+  const employees = allEmployees.filter(e => e.qr_url);
+
+  if (employees.length === 0) {
+    Swal.fire({
+      icon: 'warning',
+      title: 'Belum Ada QR Code',
+      text: 'Semua karyawan belum memiliki QR Code. Silakan generate QR terlebih dahulu.',
+      confirmButtonColor: '#4F7CFF'
+    });
+    return;
+  }
+
+  // Proses langsung tanpa konfirmasi (Sesuai permintaan user)
+  processBulkKTADownload(employees);
+}
+
+// Ensure functions are globally accessible (fixes ReferenceError in some environments)
+window.downloadAllKTAOneClick = downloadAllKTAOneClick;
+window.renderKTAForEmployee   = renderKTAForEmployee;
+window.downloadAllKTAasPDF    = downloadAllKTAasPDF;
+window.processBulkKTADownload = processBulkKTADownload;
+window.showKTAModal           = showKTAModal;

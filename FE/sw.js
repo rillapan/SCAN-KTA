@@ -42,7 +42,11 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') {
+  // Hanya tangani permintaan GET
+  if (event.request.method !== 'GET') return;
+
+  // BYPASS: Jangan tangani QR Code Generator (sering masalah CORS/Dynamic)
+  if (event.request.url.includes('create-qr-code') || event.request.url.includes('qrserver.com')) {
     return;
   }
   
@@ -51,12 +55,17 @@ self.addEventListener('fetch', (event) => {
       if (cachedResponse) {
         return cachedResponse;
       }
-      return fetch(event.request).catch(() => {
-        // Fallback for offline if the request fails
-        if (event.request.headers.get('accept').includes('text/html')) {
+
+      return fetch(event.request).catch((err) => {
+        const acceptHeader = event.request.headers.get('accept');
+        // Fallback ke index.html hanya untuk navigasi halaman
+        if (acceptHeader && acceptHeader.includes('text/html')) {
           return caches.match('./index.html');
         }
+        // Penting: Jangan kembalikan undefined, biarkan fetch error meledak atau ditangani browser
+        throw err;
       });
     })
   );
 });
+

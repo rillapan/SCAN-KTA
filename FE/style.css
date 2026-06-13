@@ -924,6 +924,94 @@ body {
 
 
 /* ================================================
+   KTA – BUTTON & CARD STYLES
+   ================================================ */
+
+/* Tombol Generate KTA (merah-oranye khas sertifikat) */
+.btn-generate-kta {
+  background: linear-gradient(135deg, #E84393 0%, #C2185B 100%);
+  color: white;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+  font-family: inherit;
+  font-size: .875rem;
+  transition: var(--transition);
+  box-shadow: 0 4px 14px rgba(232, 67, 147, .30);
+}
+.btn-generate-kta:hover,
+.btn-generate-kta:focus {
+  background: linear-gradient(135deg, #D81B60 0%, #AD1457 100%);
+  color: white;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(232, 67, 147, .42);
+}
+.btn-generate-kta:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Tombol Download Semua KTA (deep indigo – satu klik, premium) */
+.btn-download-all-kta {
+  background: linear-gradient(135deg, #6366F1 0%, #4338CA 100%);
+  color: white;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+  font-family: inherit;
+  font-size: .875rem;
+  transition: var(--transition);
+  box-shadow: 0 4px 14px rgba(99, 102, 241, .32);
+}
+.btn-download-all-kta:hover,
+.btn-download-all-kta:focus {
+  background: linear-gradient(135deg, #4F46E5 0%, #3730A3 100%);
+  color: white;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(99, 102, 241, .44);
+}
+.btn-download-all-kta:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Tombol ikon kecil di kolom aksi tabel */
+.btn-kta-icon {
+  background: var(--primary-light);
+  border: 1.5px solid transparent;
+  border-radius: 8px;
+  width: 32px; height: 32px;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: var(--transition);
+  padding: 0;
+  cursor: pointer;
+}
+.btn-kta-icon:hover {
+  background: white;
+  border-color: var(--primary);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(79,124,255,.18);
+}
+
+/* Responsive wrapper untuk KTA card di layar kecil */
+#ktaRenderArea {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* KTA list item hover */
+.kta-list-item {
+  transition: background var(--transition);
+}
+.kta-list-item:hover {
+  background: var(--primary-light);
+}
+
+/* ================================================
    SCROLLBAR & RESPONSIVE
    ================================================ */
 ::-webkit-scrollbar { width: 5px; }
