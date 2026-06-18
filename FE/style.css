@@ -979,6 +979,31 @@ body {
   box-shadow: none;
 }
 
+.btn-download-batch-kta {
+  background: linear-gradient(135deg, #0EA5E9 0%, #0284C7 100%);
+  color: white;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+  font-family: inherit;
+  font-size: .875rem;
+  transition: var(--transition);
+  box-shadow: 0 4px 14px rgba(14, 165, 233, .32);
+}
+.btn-download-batch-kta:hover,
+.btn-download-batch-kta:focus {
+  background: linear-gradient(135deg, #0284C7 0%, #0369A1 100%);
+  color: white;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(14, 165, 233, .44);
+}
+.btn-download-batch-kta:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
 /* Tombol ikon kecil di kolom aksi tabel */
 .btn-kta-icon {
   background: var(--primary-light);

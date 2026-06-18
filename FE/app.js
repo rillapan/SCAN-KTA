@@ -887,7 +887,8 @@ async function processBulkKTADownload(employees, btnId = null) {
 
 /**
  * Download semua KTA karyawan ber-QR menjadi 1 PDF
- * Dipanggil langsung dari tombol di header – tanpa perlu buka modal.
+ * Dipanggil langsung dari tombol di header.
+ * Jika data > 200, tawarkan opsi batch agar browser tidak crash.
  */
 async function downloadAllKTAOneClick() {
   const employees = allEmployees.filter(e => e.qr_url);
@@ -902,13 +903,203 @@ async function downloadAllKTAOneClick() {
     return;
   }
 
-  // Proses langsung tanpa konfirmasi (Sesuai permintaan user)
+  if (employees.length > 200) {
+    const result = await Swal.fire({
+      title: 'Download KTA – Jumlah Besar',
+      html: `Terdapat <b>${employees.length}</b> KTA yang akan diunduh.<br><br>
+        <b>Rekomendasi:</b> Download per batch agar browser tidak lambat atau crash.<br><br>
+        Pilih metode download:`,
+      icon: 'info',
+      showDenyButton: true,
+      showCancelButton: true,
+      confirmButtonText: '<i class="bi bi-layers-half me-1"></i>Download Per Batch (Disarankan)',
+      denyButtonText: '<i class="bi bi-file-earmark-pdf me-1"></i>1 File PDF (Risiko Lambat)',
+      cancelButtonText: 'Batal',
+      confirmButtonColor: '#2563EB',
+      denyButtonColor: '#6c757d',
+    });
+    if (result.isConfirmed) {
+      downloadAllKTABatched();
+    } else if (result.isDenied) {
+      processBulkKTADownload(employees);
+    }
+    return;
+  }
+
   processBulkKTADownload(employees);
 }
 
+
+// ================================================
+// KTA – DOWNLOAD BATCH (Untuk Jumlah Besar)
+// ================================================
+
+/**
+ * Download semua KTA ber-QR dalam beberapa file PDF.
+ * @param {number} [batchSize] - Jumlah KTA per file. Jika tidak diisi, ambil dari selector modal.
+ */
+async function downloadAllKTABatched(batchSize) {
+  const employees = allEmployees.filter(e => e.qr_url);
+  if (employees.length === 0) {
+    showToast('Tidak ada karyawan dengan QR Code!', 'warning');
+    return;
+  }
+
+  // Ambil batch size dari selector di modal jika tidak dikirim
+  if (!batchSize) {
+    const selectorEl = document.getElementById('ktaBatchSizeSelect');
+    batchSize = selectorEl ? parseInt(selectorEl.value, 10) : 100;
+  }
+  batchSize = Math.max(10, Math.min(500, batchSize)); // Clamp 10–500
+
+  const totalBatches = Math.ceil(employees.length / batchSize);
+
+  const confirm = await Swal.fire({
+    title: 'Download Batch KTA',
+    html: `Total <b>${employees.length}</b> KTA dibagi menjadi <b>${totalBatches}</b> file PDF<br>
+           (maks. <b>${batchSize}</b> KTA per file).<br><br>
+           Browser akan otomatis mengunduh setiap file saat selesai.`,
+    icon: 'info',
+    showCancelButton: true,
+    confirmButtonText: 'Mulai Download',
+    cancelButtonText: 'Batal',
+    confirmButtonColor: '#2563EB'
+  });
+  if (!confirm.isConfirmed) return;
+
+  // Tutup modal bulk jika terbuka
+  const bulkModalInst = bootstrap.Modal.getInstance(document.getElementById('ktaBulkModal'));
+  if (bulkModalInst) bulkModalInst.hide();
+  await new Promise(r => setTimeout(r, 400));
+
+  // Persiapkan hidden render stage
+  const stage    = document.getElementById('ktaBulkRenderStage');
+  const template = document.getElementById('ktaCard');
+  if (!stage || !template) {
+    Swal.fire('Error', 'Sistem render tidak siap. Silakan refresh halaman.', 'error');
+    return;
+  }
+  stage.innerHTML = '';
+  const clonedCard = template.cloneNode(true);
+  clonedCard.id = 'bulk-ktaCard';
+  clonedCard.querySelector('#ktaNamaDisplay').id = 'bulk-ktaNamaDisplay';
+  clonedCard.querySelector('#ktaQrImg').id       = 'bulk-ktaQrImg';
+  clonedCard.querySelector('#ktaBgImg').id       = 'bulk-ktaBgImg';
+  stage.appendChild(clonedCard);
+
+  // Nonaktifkan tombol header
+  const headerBtn  = document.getElementById('btnDownloadAllKTAHeader');
+  const batchBtn   = document.getElementById('btnDownloadBatchKTA');
+  if (headerBtn) {
+    headerBtn.disabled = true;
+    headerBtn.dataset.oriHtml = headerBtn.innerHTML;
+    headerBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>...';
+  }
+  if (batchBtn) {
+    batchBtn.disabled = true;
+    batchBtn.dataset.oriHtml = batchBtn.innerHTML;
+    batchBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>...';
+  }
+
+  // Tampilkan overlay progres utama
+  Swal.fire({
+    title: 'Download Batch KTA...',
+    html: `
+      <div id="batchInfo" class="mb-1 fw-bold text-primary" style="font-size:1rem;">Batch 1 / ${totalBatches}</div>
+      <div id="bulkStatusText" class="mb-2 small text-muted">Mempersiapkan...</div>
+      <div class="progress mb-1" style="height:12px; border-radius:99px;">
+        <div id="bulkProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-primary"
+             style="width:0%; transition:width 0.3s ease;"></div>
+      </div>
+      <div class="d-flex justify-content-between small text-muted mt-1">
+        <span id="batchKTALabel">0 / ${employees.length} KTA</span>
+        <span id="batchFileLabel">File 0 / ${totalBatches}</span>
+      </div>
+      <div class="mt-2 small text-muted">Jangan tutup halaman ini.</div>
+    `,
+    allowOutsideClick: false,
+    allowEscapeKey: false,
+    showConfirmButton: false,
+    didOpen: () => Swal.showLoading()
+  });
+
+  let totalProcessed = 0;
+
+  try {
+    for (let batch = 0; batch < totalBatches; batch++) {
+      const start          = batch * batchSize;
+      const end            = Math.min(start + batchSize, employees.length);
+      const batchEmployees = employees.slice(start, end);
+
+      // Update info batch
+      const batchInfoEl  = document.getElementById('batchInfo');
+      const batchFileEl  = document.getElementById('batchFileLabel');
+      if (batchInfoEl) batchInfoEl.innerHTML = `Batch <b>${batch + 1}</b> / ${totalBatches}`;
+      if (batchFileEl) batchFileEl.textContent = `File ${batch + 1} / ${totalBatches}`;
+
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a5' });
+
+      for (let i = 0; i < batchEmployees.length; i++) {
+        const emp = batchEmployees[i];
+        totalProcessed++;
+        const pct = Math.round((i + 1) / batchEmployees.length * 100);
+
+        const statusText  = document.getElementById('bulkStatusText');
+        const progressBar = document.getElementById('bulkProgressBar');
+        const ktaLabel    = document.getElementById('batchKTALabel');
+        if (statusText)  statusText.innerHTML  = `<b>${emp.nama}</b>`;
+        if (progressBar) progressBar.style.width = pct + '%';
+        if (ktaLabel)    ktaLabel.textContent   = `${totalProcessed} / ${employees.length} KTA`;
+
+        const canvas  = await renderKTAForEmployee(emp, true);
+        const imgData = canvas.toDataURL('image/jpeg', 0.85);
+        if (i > 0) pdf.addPage([210, 148], 'landscape');
+        pdf.addImage(imgData, 'JPEG', 0, 0, 210, 148);
+
+        if ((i + 1) % 5 === 0) await new Promise(r => setTimeout(r, 80));
+      }
+
+      const batchNum   = String(batch + 1).padStart(2, '0');
+      const filename   = `KTA_Batch${batchNum}_No${start + 1}-${end}.pdf`;
+      pdf.save(filename);
+
+      // Jeda antar batch agar GC berjalan
+      await new Promise(r => setTimeout(r, 400));
+    }
+
+    stage.innerHTML = '';
+    Swal.fire({
+      icon: 'success',
+      title: 'Semua Batch Selesai!',
+      html: `<b>${totalBatches}</b> file PDF berhasil diunduh<br>(total <b>${employees.length}</b> KTA).`,
+      confirmButtonColor: '#2563EB'
+    });
+  } catch (err) {
+    console.error('[KTA Batch] Error:', err);
+    stage.innerHTML = '';
+    Swal.fire({
+      icon: 'error',
+      title: 'Gagal',
+      text: 'Terjadi kesalahan saat proses batch. Silakan coba lagi.',
+      confirmButtonColor: '#2563EB'
+    });
+  } finally {
+    if (headerBtn) {
+      headerBtn.disabled = false;
+      headerBtn.innerHTML = headerBtn.dataset.oriHtml || headerBtn.innerHTML;
+    }
+    if (batchBtn) {
+      batchBtn.disabled = false;
+      batchBtn.innerHTML = batchBtn.dataset.oriHtml || batchBtn.innerHTML;
+    }
+  }
+}
+
 // Ensure functions are globally accessible (fixes ReferenceError in some environments)
-window.downloadAllKTAOneClick = downloadAllKTAOneClick;
-window.renderKTAForEmployee   = renderKTAForEmployee;
-window.downloadAllKTAasPDF    = downloadAllKTAasPDF;
-window.processBulkKTADownload = processBulkKTADownload;
-window.showKTAModal           = showKTAModal;
+window.downloadAllKTAOneClick  = downloadAllKTAOneClick;
+window.downloadAllKTABatched   = downloadAllKTABatched;
+window.renderKTAForEmployee    = renderKTAForEmployee;
+window.downloadAllKTAasPDF     = downloadAllKTAasPDF;
+window.processBulkKTADownload  = processBulkKTADownload;
+window.showKTAModal            = showKTAModal;
